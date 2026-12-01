@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 스톱워치·타이머 알림: 왼쪽에 큰 시간, 오른쪽에 바로 누를 수 있는 둥근 버튼 (최대 3개) -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:minHeight="44dp"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <Chronometer
+            android:id="@+id/n_chrono"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:includeFontPadding="false"
+            android:singleLine="true"
+            android:textAppearance="@style/TextAppearance.Compat.Notification.Title"
+            android:textSize="24sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/n_label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:singleLine="true"
+            android:textAppearance="@style/TextAppearance.Compat.Notification.Info" />
+    </LinearLayout>
+
+    <ImageButton
+        android:id="@+id/n_btn0"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:padding="11dp"
+        android:scaleType="fitCenter"
+        android:background="@drawable/bg_n_btn" />
+
+    <ImageButton
+        android:id="@+id/n_btn1"
+        android:layout_marginStart="10dp"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:padding="11dp"
+        android:scaleType="fitCenter"
+        android:background="@drawable/bg_n_btn" />
+
+    <ImageButton
+        android:id="@+id/n_btn2"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:layout_marginStart="10dp"
+        android:padding="11dp"
+        android:scaleType="fitCenter"
+        android:background="@drawable/bg_n_btn" />
+</LinearLayout>

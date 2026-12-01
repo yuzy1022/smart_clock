@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 108dp 캔버스, 안전 영역 안에 알람 시계 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 시계 테두리 -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="5"
+        android:pathData="M54,58m-19,0a19,19 0,1 1,38 0a19,19 0,1 1,-38 0" />
+    <!-- 바늘 -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:pathData="M54,46v12l8,6" />
+    <!-- 벨 -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M33,40l9,-9l-4,-4l-9,9z M75,40l-9,-9l4,-4l9,9z" />
+</vector>
