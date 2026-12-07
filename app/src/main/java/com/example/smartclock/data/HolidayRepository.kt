@@ -89,16 +89,22 @@ object HolidayRepository {
         reload()
     }
 
-    fun addCustom(date: LocalDate, name: String) {
+    fun addCustom(date: LocalDate, name: String) = addCustom(listOf(date), name)
+
+    /** 여러 날을 한 번에 추가 (예: 12/7~12/10 연차) */
+    fun addCustom(dates: Collection<LocalDate>, name: String) {
         val m = custom.toMutableMap()
-        m[date.toString()] = name.ifBlank { "개인 휴일" }
+        val n = name.ifBlank { "개인 휴일" }
+        dates.forEach { m[it.toString()] = n }
         prefs.edit().putString(KEY_CUSTOM, JSONObject(m as Map<*, *>).toString()).apply()
         reload()
     }
 
-    fun removeCustom(date: LocalDate) {
+    fun removeCustom(date: LocalDate) = removeCustom(listOf(date))
+
+    fun removeCustom(dates: Collection<LocalDate>) {
         val m = custom.toMutableMap()
-        m -= date.toString()
+        dates.forEach { m -= it.toString() }
         prefs.edit().putString(KEY_CUSTOM, JSONObject(m as Map<*, *>).toString()).apply()
         reload()
     }
