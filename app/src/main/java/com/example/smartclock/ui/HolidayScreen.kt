@@ -2,6 +2,8 @@ package com.example.smartclock.ui
 
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,8 +24,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DateRangePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -36,7 +36,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -148,58 +147,52 @@ fun HolidayScreen(onBack: () -> Unit) {
     }
 
     if (showAdd) {
-        val rangeState = rememberDateRangePickerState()
+        var picked by remember { mutableStateOf(emptySet<LocalDate>()) }
         var name by remember { mutableStateOf("") }
         var step by remember { mutableIntStateOf(0) }
-        fun toDate(ms: Long) = Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate()
         if (step == 0) {
-            DatePickerDialog(
-                onDismissRequest = { showAdd = false },
-                confirmButton = {
-                    TextButton(
-                        enabled = rangeState.selectedStartDateMillis != null,
-                        onClick = { step = 1 },
-                    ) { Text("다음") }
-                },
-                dismissButton = { TextButton(onClick = { showAdd = false }) { Text("취소") } },
-            ) {
-                DateRangePicker(
-                    rangeState,
-                    modifier = Modifier.weight(1f),
-                    title = {
-                        Text(
-                            "시작일과 끝나는 날을 차례로 누르세요 (하루면 한 번만)",
-                            Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    },
-                )
-            }
-        } else {
-            val start = toDate(rangeState.selectedStartDateMillis!!)
-            val end = rangeState.selectedEndDateMillis?.let(::toDate) ?: start
-            val dates = generateSequence(start) { it.plusDays(1) }.takeWhile { !it.isAfter(end) }.take(366).toList()
             AlertDialog(
                 onDismissRequest = { showAdd = false },
-                title = {
-                    Text(
-                        if (dates.size == 1) "${formatDate(start)} 쉬는 날"
-                        else "${formatDate(start)} ~ ${formatDate(end, withYear = false)} (${dates.size}일)",
-                    )
-                },
+                title = { Text("쉬는 날 고르기") },
                 text = {
-                    OutlinedTextField(name, { name = it }, label = { Text("이름 (예: 연차, 여름휴가)") }, singleLine = true)
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        DatePickerCalendar(
+                            selected = picked,
+                            onChange = { picked = it },
+                            // 지난 날도 기록할 수 있게 작년 1월부터
+                            minDate = LocalDate.now().withDayOfYear(1).minusYears(1),
+                        )
+                        if (picked.isNotEmpty()) {
+                            Text(
+                                "${picked.size}일 선택: ${summarizeDates(picked)}",
+                                Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                    }
+                },
+                confirmButton = { TextButton(enabled = picked.isNotEmpty(), onClick = { step = 1 }) { Text("다음") } },
+                dismissButton = { TextButton(onClick = { showAdd = false }) { Text("취소") } },
+            )
+        } else {
+            AlertDialog(
+                onDismissRequest = { showAdd = false },
+                title = { Text("쉬는 날 ${picked.size}일") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(summarizeDates(picked), style = MaterialTheme.typography.bodyMedium)
+                        OutlinedTextField(name, { name = it }, label = { Text("이름 (예: 연차, 여름휴가)") }, singleLine = true)
+                    }
                 },
                 confirmButton = {
                     TextButton(onClick = {
-                        HolidayRepository.addCustom(dates, name)
+                        HolidayRepository.addCustom(picked, name)
                         changed()
-                        year = start.year
+                        year = picked.min().year
                         showAdd = false
-                        Toast.makeText(context, "쉬는 날 ${dates.size}일을 추가했어요", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, "쉬는 날 ${picked.size}일을 추가했어요", Toast.LENGTH_SHORT).show()
                     }) { Text("추가") }
                 },
-                dismissButton = { TextButton(onClick = { step = 0 }) { Text("기간 다시 고르기") } },
+                dismissButton = { TextButton(onClick = { step = 0 }) { Text("날짜 다시 고르기") } },
             )
         }
     }
@@ -287,4 +280,18 @@ private fun groupRows(holidays: List<Holiday>): List<HolidayRow> {
         }
     }
     return rows
+}
+
+/** 고른 날짜 요약: 이어진 날은 "12/7(월)~12/10(목)"처럼 묶는다 */
+private fun summarizeDates(dates: Set<LocalDate>): String {
+    val sorted = dates.sorted()
+    val parts = mutableListOf<String>()
+    var i = 0
+    while (i < sorted.size) {
+        var j = i
+        while (j + 1 < sorted.size && sorted[j].plusDays(1) == sorted[j + 1]) j++
+        parts += if (i == j) formatShortDate(sorted[i]) else "${formatShortDate(sorted[i])}~${formatShortDate(sorted[j])}"
+        i = j + 1
+    }
+    return parts.joinToString(", ")
 }

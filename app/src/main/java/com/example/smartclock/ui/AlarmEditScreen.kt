@@ -197,13 +197,13 @@ fun AlarmEditScreen(alarmId: Int?, onBack: () -> Unit, onOpenHolidays: () -> Uni
                 }
                 RepeatMode.DATES -> {
                     Text(
-                        "고른 날에만 한 번씩 울려요. 여러 날을 골라도 돼요.",
+                        "고른 날에만 한 번씩 울려요. 하나씩 또는 기간으로 여러 날을 고를 수 있어요.",
                         Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    MonthCalendar(
+                    DatePickerCalendar(
                         selected = dates,
-                        onToggle = { d -> dates = if (d in dates) dates - d else dates + d },
+                        onChange = { dates = it },
                         modifier = Modifier.padding(horizontal = 8.dp),
                     )
                     if (dates.isNotEmpty()) {
@@ -255,9 +255,9 @@ fun AlarmEditScreen(alarmId: Int?, onBack: () -> Unit, onOpenHolidays: () -> Uni
                     trailingContent = { Text(if (showExcluded) "닫기" else "고르기", color = MaterialTheme.colorScheme.primary) },
                 )
                 if (showExcluded) {
-                    MonthCalendar(
+                    DatePickerCalendar(
                         selected = excluded,
-                        onToggle = { d -> excluded = if (d in excluded) excluded - d else excluded + d },
+                        onChange = { excluded = it },
                         modifier = Modifier.padding(horizontal = 8.dp),
                     )
                 }

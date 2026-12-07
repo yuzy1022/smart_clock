@@ -17,6 +17,9 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -27,6 +30,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -44,6 +49,8 @@ fun MonthCalendar(
     modifier: Modifier = Modifier,
     minDate: LocalDate = LocalDate.now(),
     initialMonth: YearMonth = selected.minOrNull()?.let(YearMonth::from) ?: YearMonth.now(),
+    /** 기간 고르기에서 시작일만 누른 상태 (테두리로 표시) */
+    pending: LocalDate? = null,
 ) {
     HolidayRepository.version.collectAsState().value // 공휴일 변경 시 다시 그리기
     var month by remember { mutableStateOf(initialMonth) }
@@ -85,7 +92,7 @@ fun MonthCalendar(
                     Box(Modifier.weight(1f).aspectRatio(1f), contentAlignment = Alignment.Center) {
                         if (dayNum in 1..month.lengthOfMonth()) {
                             val d = month.atDay(dayNum)
-                            DayCell(d, d in selected, d == today, !d.isBefore(minDate)) { onToggle(d) }
+                            DayCell(d, d in selected, d == today || d == pending, !d.isBefore(minDate), d == pending) { onToggle(d) }
                         }
                     }
                 }
@@ -106,7 +113,9 @@ fun MonthCalendar(
 }
 
 @Composable
-private fun DayCell(date: LocalDate, selected: Boolean, isToday: Boolean, enabled: Boolean, onClick: () -> Unit) {
+private fun DayCell(
+    date: LocalDate, selected: Boolean, isToday: Boolean, enabled: Boolean, isPending: Boolean = false, onClick: () -> Unit,
+) {
     val holiday = HolidayRepository.isHoliday(date)
     val baseColor = when {
         holiday || date.dayOfWeek == DayOfWeek.SUNDAY -> HolidayRed
@@ -114,14 +123,23 @@ private fun DayCell(date: LocalDate, selected: Boolean, isToday: Boolean, enable
         else -> MaterialTheme.colorScheme.onSurface
     }
     val textColor = when {
+        isPending -> MaterialTheme.colorScheme.onPrimaryContainer
         selected -> MaterialTheme.colorScheme.onPrimary
         !enabled -> baseColor.copy(alpha = 0.3f)
         else -> baseColor
     }
     var m = Modifier.padding(3.dp).fillMaxWidth().aspectRatio(1f).clip(CircleShape)
-    if (selected) m = m.background(MaterialTheme.colorScheme.primary)
+    if (isPending) m = m.background(MaterialTheme.colorScheme.primaryContainer).border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
+    else if (selected) m = m.background(MaterialTheme.colorScheme.primary)
     else if (isToday) m = m.border(1.dp, MaterialTheme.colorScheme.primary, CircleShape)
     if (enabled) m = m.clickable(onClick = onClick)
+    // 화면 읽기(TalkBack)용 설명: "12월 7일 월요일, 선택됨"
+    val desc = buildString {
+        append("${date.monthValue}월 ${date.dayOfMonth}일 ${dayName(date.dayOfWeek)}요일")
+        HolidayRepository.nameOf(date)?.let { append(", $it") }
+        if (isPending) append(", 시작일") else if (selected) append(", 선택됨")
+    }
+    m = m.semantics(mergeDescendants = true) { contentDescription = desc }
     Box(m, contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Text(
@@ -136,5 +154,67 @@ private fun DayCell(date: LocalDate, selected: Boolean, isToday: Boolean, enable
                 )
             }
         }
+    }
+}
+
+/**
+ * 날짜 여러 개 고르기: "하나씩 고르기"(누를 때마다 넣고 빼기)와
+ * "기간으로 고르기"(시작일·끝나는 날을 누르면 그 사이 날짜를 모두 넣기). 두 방법으로 고른 날은 합쳐진다.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+fun DatePickerCalendar(
+    selected: Set<LocalDate>,
+    onChange: (Set<LocalDate>) -> Unit,
+    modifier: Modifier = Modifier,
+    minDate: LocalDate = LocalDate.now(),
+) {
+    var rangeMode by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var pending by remember { mutableStateOf<LocalDate?>(null) }
+
+    Column(modifier) {
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+            listOf(false to "하나씩 고르기", true to "기간으로 고르기").forEachIndexed { i, (range, label) ->
+                SegmentedButton(
+                    selected = rangeMode == range,
+                    onClick = { rangeMode = range; pending = null },
+                    shape = SegmentedButtonDefaults.itemShape(i, 2),
+                ) { Text(label) }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                when {
+                    !rangeMode -> "날짜를 누를 때마다 넣고 빼요"
+                    pending == null -> "시작일을 누르세요"
+                    else -> "끝나는 날을 누르세요 (시작 ${formatShortDate(pending!!)})"
+                },
+                Modifier.weight(1f), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (selected.isNotEmpty()) {
+                androidx.compose.material3.TextButton(onClick = { onChange(emptySet()); pending = null }) { Text("모두 지우기") }
+            }
+        }
+        MonthCalendar(
+            selected = selected,
+            pending = pending,
+            minDate = minDate,
+            onToggle = { d ->
+                if (!rangeMode) {
+                    onChange(if (d in selected) selected - d else selected + d)
+                } else {
+                    val start = pending
+                    if (start == null) {
+                        pending = d
+                    } else {
+                        val (a, b) = if (d.isBefore(start)) d to start else start to d
+                        val range = generateSequence(a) { it.plusDays(1) }.takeWhile { !it.isAfter(b) }.take(366).toSet()
+                        // 이미 전부 골라져 있던 기간이면 빼고, 아니면 넣는다
+                        onChange(if (selected.containsAll(range)) selected - range else selected + range)
+                        pending = null
+                    }
+                }
+            },
+        )
     }
 }
