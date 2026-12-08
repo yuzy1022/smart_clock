@@ -17,6 +17,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import com.example.smartclock.alarm.AlarmScheduler
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.FilterChip
@@ -40,7 +43,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(onBack: () -> Unit, onOpenHolidays: () -> Unit) {
     val context = LocalContext.current
@@ -88,6 +91,32 @@ fun SettingsScreen(onBack: () -> Unit, onOpenHolidays: () -> Unit) {
                             listOf(0 to "끔", 15 to "15초", 30 to "30초", 60 to "1분").forEach { (sec, label) ->
                                 FilterChip(selected = fadeIn == sec, onClick = { ClockPrefs.setFadeInSeconds(sec) }, label = { Text(label) })
                             }
+                        }
+                    }
+                },
+            )
+            val upcomingLead by ClockPrefs.upcomingLeadMinutes.collectAsState()
+            ListItem(
+                leadingContent = { Icon(Icons.Default.NotificationsActive, null) },
+                headlineContent = { Text("다가오는 알람 알림") },
+                supportingContent = {
+                    Column {
+                        Text("알람이 울리기 이만큼 전부터 알림창에 보여주고, 거기서 미리 끌 수 있어요.")
+                        FlowRow(
+                            Modifier.padding(top = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            listOf(0 to "끔", 30 to "30분 전", 60 to "1시간 전", 120 to "2시간 전", 240 to "4시간 전", 720 to "12시간 전")
+                                .forEach { (min, label) ->
+                                    FilterChip(
+                                        selected = upcomingLead == min,
+                                        onClick = {
+                                            ClockPrefs.setUpcomingLeadMinutes(min)
+                                            AlarmScheduler.rescheduleAll(context) // 이미 있는 알람에도 바로 적용
+                                        },
+                                        label = { Text(label) },
+                                    )
+                                }
                         }
                     }
                 },

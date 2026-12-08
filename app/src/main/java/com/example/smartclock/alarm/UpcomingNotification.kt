@@ -12,9 +12,10 @@ import com.example.smartclock.data.Alarm
 import com.example.smartclock.data.RepeatMode
 import com.example.smartclock.ui.formatDateTime
 
-/** 울리기 2시간 전부터 알림창에 보여 주는 "다가오는 알람" (여기서 미리 끌 수 있음) */
+/** 울리기 전(설정한 시간)부터 알림창에 보여 주는 "다가오는 알람" (여기서 미리 끌 수 있음) */
 object UpcomingNotification {
-    const val LEAD_MS = 2 * 60 * 60_000L
+    /** 울리기 얼마 전부터 보여줄지 (설정에서 변경, 0 = 안 보여줌) */
+    val leadMs: Long get() = com.example.smartclock.data.ClockPrefs.upcomingLeadMinutes.value * 60_000L
     private const val NOTIF_BASE = 100_000
 
     fun show(context: Context, alarm: Alarm, at: Long) {

@@ -19,6 +19,10 @@ object ClockPrefs {
     private val _fadeInSeconds = MutableStateFlow(30)
     val fadeInSeconds: StateFlow<Int> = _fadeInSeconds.asStateFlow()
 
+    /** "다가오는 알람" 알림을 울리기 몇 분 전에 보여줄지. 0 = 안 보여줌 */
+    private val _upcomingLeadMinutes = MutableStateFlow(120)
+    val upcomingLeadMinutes: StateFlow<Int> = _upcomingLeadMinutes.asStateFlow()
+
     /** 울릴 때 볼륨·전원 버튼으로 끄기 */
     private val _buttonsDismiss = MutableStateFlow(true)
     val buttonsDismiss: StateFlow<Boolean> = _buttonsDismiss.asStateFlow()
@@ -34,6 +38,12 @@ object ClockPrefs {
         _typeInput.value = prefs.getBoolean("typeInput", false)
         _buttonsDismiss.value = prefs.getBoolean("buttonsDismiss", true)
         _fadeInSeconds.value = prefs.getInt("fadeInSeconds", 30)
+        _upcomingLeadMinutes.value = prefs.getInt("upcomingLeadMinutes", 120)
+    }
+
+    fun setUpcomingLeadMinutes(v: Int) {
+        prefs.edit().putInt("upcomingLeadMinutes", v).apply()
+        _upcomingLeadMinutes.value = v
     }
 
     fun setFadeInSeconds(v: Int) {

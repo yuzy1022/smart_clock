@@ -114,12 +114,17 @@ object AlarmScheduler {
         UpcomingNotification.cancel(context, id)
     }
 
-    /** 울리기 2시간 전에 "다가오는 알람" 알림. 이미 2시간 안이면 바로 표시 */
+    /** 울리기 전(설정한 시간)에 "다가오는 알람" 알림. 이미 그 시간 안이면 바로 표시 */
     private fun scheduleUpcoming(context: Context, alarm: Alarm, at: Long) {
         val am = context.getSystemService(AlarmManager::class.java)
         val pi = upcomingPendingIntent(context, alarm.id)
         am.cancel(pi)
-        val showAt = at - UpcomingNotification.LEAD_MS
+        val lead = UpcomingNotification.leadMs
+        if (lead <= 0) { // 설정에서 끔
+            UpcomingNotification.cancel(context, alarm.id)
+            return
+        }
+        val showAt = at - lead
         if (showAt <= System.currentTimeMillis()) {
             UpcomingNotification.show(context, alarm, at)
         } else {
