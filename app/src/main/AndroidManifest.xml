@@ -61,6 +61,16 @@
                 android:value="Countdown timer that must ring at the exact end time" />
         </service>
 
+        <service
+            android:name=".alarm.StopwatchService"
+            android:directBootAware="true"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Stopwatch that shows the running time in the notification" />
+        </service>
+
         <receiver
             android:name=".alarm.AlarmReceiver"
             android:directBootAware="true"

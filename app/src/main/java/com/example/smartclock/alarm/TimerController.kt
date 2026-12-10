@@ -149,6 +149,14 @@ object TimerController {
         else runCatching { nm.notify(NOTIF_ID, n) } // 알림 권한이 없으면 무시
     }
 
+    /**
+     * 타이머 서비스가 1초마다 알림을 직접 다시 그리는 중인지.
+     * 알림의 크로노미터가 스스로 초를 세면 자기만의 1초 간격으로 돌아서 실제 초와 조금씩 어긋나고,
+     * 가끔 숫자가 안 바뀌다가 2초가 한 번에 줄어든다. 그래서 서비스가 살아 있으면
+     * 초가 바뀌는 순간마다 고정된 값으로 다시 그리고, 서비스가 없을 때만 크로노미터가 스스로 센다.
+     */
+    @Volatile var serviceTicking = false
+
     fun buildNotification(context: Context, s: TimerState): android.app.Notification? {
         if (s.status == TimerStatus.IDLE) return null
         val open = PendingIntent.getActivity(
@@ -181,7 +189,7 @@ object TimerController {
         } else if (s.status == TimerStatus.RUNNING) {
             b.setContentText("진행 중")
             ClockNotificationView.apply(
-                b, context, base, countDown = true, running = true, label = "타이머",
+                b, context, base, countDown = true, running = !serviceTicking, label = "타이머",
                 buttons = listOf(stop, ClockNotificationView.Button(R.drawable.ic_n_pause, "일시정지", ControlReceiver.TM_PAUSE)),
             )
         } else {

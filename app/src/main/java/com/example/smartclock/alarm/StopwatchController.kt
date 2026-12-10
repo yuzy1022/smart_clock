@@ -30,7 +30,7 @@ data class StopwatchState(
 
 /** 스톱워치: 화면을 나가도 계속 흐르고, 진행 중엔 알림에 표시된다. */
 object StopwatchController {
-    private const val NOTIF_ID = 2002
+    const val NOTIF_ID = 2002
     private lateinit var prefs: SharedPreferences
     private val _state = MutableStateFlow(StopwatchState())
     val state: StateFlow<StopwatchState> = _state.asStateFlow()
@@ -54,7 +54,17 @@ object StopwatchController {
         prefs.edit().putBoolean("running", s.running).putLong("base", s.base).putLong("acc", s.accumulated)
             .putString("laps", s.laps.joinToString(",")).putInt("boot", bootCount(context)).apply()
         refreshNotification(context)
+        StopwatchService.sync(context, isActive(s))
     }
+
+    fun isActive(s: StopwatchState = _state.value) = s.running || s.accumulated != 0L
+
+    /**
+     * 스톱워치 서비스가 1초마다 알림을 직접 다시 그리는 중인지.
+     * 알림의 크로노미터가 스스로 세면 실제 초와 조금씩 어긋나서 가끔 2초씩 건너뛰므로,
+     * 서비스가 살아 있으면 초가 바뀌는 순간마다 고정된 값으로 다시 그리고 서비스가 없을 때만 스스로 센다.
+     */
+    @Volatile var serviceTicking = false
 
     private fun bootCount(context: Context): Int =
         Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0)
@@ -96,11 +106,15 @@ object StopwatchController {
     fun reset(context: Context) = set(context, StopwatchState())
 
     fun refreshNotification(context: Context) {
-        val s = _state.value
         val nm = context.getSystemService(NotificationManager::class.java)
-        if (!s.running && s.accumulated == 0L) {
-            nm.cancel(NOTIF_ID); return
-        }
+        val n = buildNotification(context)
+        if (n == null) nm.cancel(NOTIF_ID)
+        else runCatching { nm.notify(NOTIF_ID, n) }
+    }
+
+    fun buildNotification(context: Context): android.app.Notification? {
+        val s = _state.value
+        if (!isActive(s)) return null
         val open = PendingIntent.getActivity(
             context, NOTIF_ID,
             Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_TAB, MainActivity.TAB_STOPWATCH)
@@ -120,7 +134,7 @@ object StopwatchController {
         if (s.running) {
             b.setContentText(if (s.laps.isEmpty()) "측정 중" else "랩 ${s.laps.size}")
             ClockNotificationView.apply(
-                b, context, base = SystemClock.elapsedRealtime() - s.elapsed(), countDown = false, running = true,
+                b, context, base = SystemClock.elapsedRealtime() - s.elapsed(), countDown = false, running = !serviceTicking,
                 label = if (s.laps.isEmpty()) "스톱워치" else "스톱워치 · 랩 ${s.laps.size}",
                 buttons = listOf(
                     ClockNotificationView.Button(R.drawable.ic_n_flag, "랩", ControlReceiver.SW_LAP),
@@ -140,7 +154,7 @@ object StopwatchController {
             )
         }
         b.setShowWhen(false)
-        runCatching { nm.notify(NOTIF_ID, b.build()) }
+        return b.build()
     }
 }
 
