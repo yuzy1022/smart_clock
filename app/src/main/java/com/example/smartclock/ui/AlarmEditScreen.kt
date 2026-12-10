@@ -74,7 +74,9 @@ import java.time.ZoneId
 fun AlarmEditScreen(alarmId: Int?, onBack: () -> Unit, onOpenHolidays: () -> Unit) {
     val context = LocalContext.current
     val original = remember(alarmId) { alarmId?.let { AlarmRepository.get(it) } }
-    val base = original ?: Alarm(id = -1, hour = 7, minute = 0, repeatMode = RepeatMode.WEEKLY, days = WEEKDAYS, skipHolidays = true)
+    // 새 알람은 지금 시각으로 시작 (여기서 조금만 고치면 되도록)
+    val now = remember { java.time.LocalTime.now() }
+    val base = original ?: Alarm(id = -1, hour = now.hour, minute = now.minute, repeatMode = RepeatMode.WEEKLY, days = WEEKDAYS, skipHolidays = true)
 
     val focusManager = LocalFocusManager.current
     val timeState = rememberTimePickerState(base.hour, base.minute, DateFormat.is24HourFormat(context))

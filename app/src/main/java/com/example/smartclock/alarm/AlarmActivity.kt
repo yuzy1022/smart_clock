@@ -48,6 +48,11 @@ import java.util.Locale
 
 /** 잠금 화면 위에 뜨는 알람/타이머 울림 화면 */
 class AlarmActivity : ComponentActivity() {
+    companion object {
+        /** 울림 화면이 보이는 중이면 알림 팝업을 다시 올리지 않는다 */
+        @Volatile var visible = false
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         App.ensureInit(this)
@@ -71,6 +76,16 @@ class AlarmActivity : ComponentActivity() {
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContent { RingingScreen(onFinish = { finish() }) }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        visible = true
+    }
+
+    override fun onStop() {
+        visible = false
+        super.onStop()
     }
 
     override fun onResume() {

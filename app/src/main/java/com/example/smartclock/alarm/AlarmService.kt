@@ -62,6 +62,24 @@ class AlarmService : Service() {
     /** 10분 동안 아무도 끄지 않으면 자동으로 멈춘다 */
     private val timeout = Runnable { stopRinging(snooze = false) }
 
+    /**
+     * 알림창을 열어 둔 채로 울리기 시작하면 시스템이 팝업(헤드업 알림)을 띄우지 않고,
+     * 알림창을 닫아도 다시 띄워 주지 않는다. 앱은 알림창이 닫히는 순간을 알 수 없으므로
+     * 울리는 동안 화면이 켜져 있고 잠금이 풀려 있으면 몇 초마다 알림을 새 내용으로 다시 올려
+     * 알림창을 닫으면 곧 팝업이 다시 뜨게 한다. (잠금 화면·울림 화면이 떠 있을 때는 하지 않음)
+     */
+    private val realert = object : Runnable {
+        override fun run() {
+            val r = RingingState.current.value ?: return
+            val interactive = getSystemService(PowerManager::class.java).isInteractive
+            val locked = getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked
+            if (interactive && !locked && !AlarmActivity.visible) {
+                runCatching { getSystemService(android.app.NotificationManager::class.java).notify(NOTIF_ID, buildNotification(r)) }
+            }
+            handler.postDelayed(this, REALERT_MS)
+        }
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -104,6 +122,8 @@ class AlarmService : Service() {
 
         handler.removeCallbacks(timeout)
         handler.postDelayed(timeout, RING_TIMEOUT_MS)
+        handler.removeCallbacks(realert)
+        handler.postDelayed(realert, REALERT_MS)
 
         // 샤오미에서 "백그라운드에서 팝업 창 표시" 권한이 있으면 바로 화면이 뜬다. 없으면 전체 화면 알림으로 표시.
         runCatching {
@@ -176,6 +196,7 @@ class AlarmService : Service() {
         if (r != null && !r.isTimer && !snooze) deleteIfDone(this, r.alarmId)
         stopOutputs()
         handler.removeCallbacks(timeout)
+        handler.removeCallbacks(realert)
         RingingState.set(null)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -287,6 +308,7 @@ class AlarmService : Service() {
     override fun onDestroy() {
         stopOutputs()
         handler.removeCallbacks(timeout)
+        handler.removeCallbacks(realert)
         RingingState.set(null)
         super.onDestroy()
     }
@@ -309,7 +331,10 @@ class AlarmService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val title = if (r.isTimer) "타이머 종료" else r.label.ifBlank { "알람" }
-        val timeText = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date())
+        val timeText = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(r.startedAt))
+        // 다시 올릴 때마다 글이 달라야 시스템이 "새 알림"으로 보고 팝업을 다시 띄운다 (펼친 모양에는 안 보이는 글)
+        val elapsed = ((System.currentTimeMillis() - r.startedAt) / 1000).coerceAtLeast(0)
+        val statusText = if (elapsed < 1) timeText else "$timeText · ${elapsed / 60}분 ${elapsed % 60}초째 울리는 중"
         val snoozeLabel = if (r.isTimer) null else "다시 알림 ${r.snoozeMinutes}분"
         val dismissIntent = action(ACTION_DISMISS, 12)
         val snoozeIntent = if (r.isTimer) null else action(ACTION_SNOOZE, 11)
@@ -333,7 +358,7 @@ class AlarmService : Service() {
         return NotificationCompat.Builder(this, App.CHANNEL_RINGING)
             .setSmallIcon(R.drawable.ic_stat_alarm)
             .setContentTitle(title)
-            .setContentText(timeText)
+            .setContentText(statusText)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -352,6 +377,7 @@ class AlarmService : Service() {
         private const val TAG = "AlarmService"
         private const val NOTIF_ID = 1001
         private const val RING_TIMEOUT_MS = 10 * 60_000L
+        private const val REALERT_MS = 3_000L
 
         const val ACTION_RING_ALARM = "com.example.smartclock.RING_ALARM"
         const val ACTION_RING_TIMER = "com.example.smartclock.RING_TIMER"
