@@ -368,7 +368,7 @@ class AlarmService : Service() {
             .setContentIntent(fullScreen)
             .setStyle(NotificationCompat.DecoratedCustomViewStyle())
             .setCustomContentView(views(R.layout.notif_ring))
-            .setCustomHeadsUpContentView(views(R.layout.notif_ring))
+            .setCustomHeadsUpContentView(views(R.layout.notif_ring_headsup))
             .setCustomBigContentView(views(R.layout.notif_ring_big))
             .build()
     }
