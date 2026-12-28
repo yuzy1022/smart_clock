@@ -12,8 +12,8 @@ android {
         applicationId = "com.example.smartclock"
         minSdk = 26
         targetSdk = 35
-        versionCode = 17
-        versionName = "1.1.6"
+        versionCode = 18
+        versionName = "1.1.7"
     }
 
     buildTypes {
@@ -22,6 +22,8 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // 로컬 설치용: 디버그 키로 서명. 배포하려면 자체 keystore로 바꾸세요.
+            // 디버그 키는 컴퓨터마다 달라서, 다른 컴퓨터에서 빌드하면 업데이트 설치가 안 됨 (v1.1.6).
+            // 릴리스 전에 apksigner verify --print-certs 로 SHA-256이 471ffd6a…20dcf713 인지 확인.
             signingConfig = signingConfigs.getByName("debug")
         }
     }
